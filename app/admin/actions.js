@@ -8,6 +8,7 @@ import { runStudentEventReminderJob } from "../../lib/event-reminders";
 import {
   approveUnknownUser,
   deleteAppUser,
+  ensureStaffWhatsAppInviteUser,
   getAppUserByClerkUserId,
   requireSuperAdmin,
   requireTeamUser,
@@ -18,6 +19,7 @@ import {
   setUserCallAttendancePermission,
   setUserWeeklyBackupPreferences
 } from "../../lib/rbac";
+import { getNeonStudentById } from "../../lib/neon-students";
 import {
   buildTelegramDeepLink,
   createTelegramLinkCode,
@@ -180,6 +182,35 @@ export async function generateUserWhatsAppLinkCodeAction(targetUserId) {
   const code = await createWhatsAppLinkCode(user.clerk_user_id, 15);
   return {
     ok: true,
+    code: code.code,
+    expiresAt: code.expiresAt,
+    deepLink: buildWhatsAppDeepLink(code.code)
+  };
+}
+
+export async function createTeamWhatsAppAgentFromStudentAction(studentId) {
+  const currentUser = await requireSuperAdmin();
+  const normalizedStudentId = clean(studentId);
+  const student = await getNeonStudentById(normalizedStudentId);
+  if (!student) throw new Error("כרטיס התלמיד לא נמצא.");
+  if (clean(student.class).toUpperCase() !== "TEAM") {
+    throw new Error("אפשר ליצור משתמש צוות רק מכרטיס שמוגדר TEAM.");
+  }
+  const displayName = [clean(student?.fullName?.firstName), clean(student?.fullName?.lastName)]
+    .filter(Boolean).join(" ") || clean(student.label) || "איש צוות";
+  const email = clean(student?.email?.primaryEmail || student?.email);
+  const user = await ensureStaffWhatsAppInviteUser({
+    studentId: normalizedStudentId,
+    email,
+    displayName,
+    approvedByUserId: currentUser.clerk_user_id
+  });
+  const code = await createWhatsAppLinkCode(user.clerk_user_id, 60);
+  revalidatePath("/admin/users");
+  return {
+    ok: true,
+    userId: user.clerk_user_id,
+    displayName: user.display_name,
     code: code.code,
     expiresAt: code.expiresAt,
     deepLink: buildWhatsAppDeepLink(code.code)

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 function clean(value) {
@@ -50,8 +51,35 @@ function weeklyBackupLabel(user) {
   }
 }
 
-export default function UserManagementClient({ users }) {
+export default function UserManagementClient({ users, teamStudents = [], onCreateTeamWhatsAppAgent }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
+  const [teamQuery, setTeamQuery] = useState("");
+  const [createdAgent, setCreatedAgent] = useState(null);
+  const [createError, setCreateError] = useState("");
+  const [busyStudentId, setBusyStudentId] = useState("");
+
+  const existingStudentIds = useMemo(() => new Set(users.map((user) => clean(user.linked_student_id)).filter(Boolean)), [users]);
+  const filteredTeamStudents = useMemo(() => {
+    const term = clean(teamQuery).toLowerCase();
+    return teamStudents.filter((student) => !term || [student.label, student.email, student.id]
+      .some((value) => clean(value).toLowerCase().includes(term)));
+  }, [teamQuery, teamStudents]);
+
+  async function createTeamAgent(studentId) {
+    setBusyStudentId(studentId);
+    setCreateError("");
+    setCreatedAgent(null);
+    try {
+      const result = await onCreateTeamWhatsAppAgent(studentId);
+      setCreatedAgent(result);
+      router.refresh();
+    } catch (error) {
+      setCreateError(error?.message || "יצירת משתמש הצוות נכשלה.");
+    } finally {
+      setBusyStudentId("");
+    }
+  }
 
   const filteredUsers = useMemo(() => {
     const term = clean(query).toLowerCase();
@@ -67,6 +95,35 @@ export default function UserManagementClient({ users }) {
   }, [query, users]);
 
   return (
+    <div style={{ display: "grid", gap: 16 }}>
+    <div className="card">
+      <h2 style={{ marginBottom: 6 }}>הקמת סוכן WhatsApp מכרטיס צוות</h2>
+      <p className="muted">
+        הפעולה יוצרת משתמש צוות מאושר לסוכן בלבד. אין צורך לפתוח חשבון או להתחבר למערכת.
+      </p>
+      <input value={teamQuery} onChange={(event) => setTeamQuery(event.target.value)} placeholder="חיפוש כרטיס TEAM לפי שם, מייל או מזהה" />
+      {createdAgent?.deepLink ? (
+        <div className="ok" style={{ marginTop: 12 }}>
+          <b>קישור החיבור של {createdAgent.displayName} מוכן:</b>
+          <div dir="ltr" style={{ wordBreak: "break-all", marginTop: 6 }}><a href={createdAgent.deepLink} target="_blank" rel="noreferrer">{createdAgent.deepLink}</a></div>
+          <div>קוד: <b dir="ltr">{createdAgent.code}</b> · בתוקף לשעה</div>
+        </div>
+      ) : null}
+      {createError ? <div className="error" style={{ marginTop: 12 }}>{createError}</div> : null}
+      <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
+        {filteredTeamStudents.map((student) => {
+          const exists = existingStudentIds.has(student.id);
+          return <div key={student.id} className="linked-record-card" style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+            <div><b>{student.label}</b><div className="muted" dir="ltr">{student.email || `כרטיס ${student.id} · ללא מייל`}</div></div>
+            <button type="button" style={{ width: "auto" }} disabled={busyStudentId === student.id} onClick={() => createTeamAgent(student.id)}>
+              {busyStudentId === student.id ? "יוצר…" : exists ? "צור קישור חדש" : "הקם משתמש וצור קישור"}
+            </button>
+          </div>;
+        })}
+        {!filteredTeamStudents.length ? <div className="muted">לא נמצאו כרטיסי TEAM.</div> : null}
+      </div>
+    </div>
+
     <div className="card">
       <div className="summary-row" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
         <div>
@@ -126,6 +183,7 @@ export default function UserManagementClient({ users }) {
 
         {!filteredUsers.length ? <div className="muted">לא נמצאו משתמשים.</div> : null}
       </div>
+    </div>
     </div>
   );
 }

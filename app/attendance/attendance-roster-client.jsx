@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { mergeAttendanceRows } from "../../lib/attendance-roster-sync.mjs";
+import { mergeAttendanceLiveState, mergeAttendanceRows } from "../../lib/attendance-roster-sync.mjs";
 import { startVisiblePolling } from "../../lib/visible-polling.js";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { saveAttendanceRecordAction } from "./actions";
 import StudentQuickEmailForm from "../student-quick-email-form";
 
-const POLL_INTERVAL_MS = 10000;
+const POLL_INTERVAL_MS = 30000;
 const EXIT_HIGHLIGHT_MS = 1800;
 const FLASH_HIGHLIGHT_MS = 2200;
 
@@ -111,7 +111,7 @@ function rowMatchesFilters(row, selectedFilters, query, contactFilter = "all") {
   ].some((value) => clean(value).toLowerCase().includes(normalizedQuery));
 }
 
-export default function AttendanceRosterClient({ sessionId, students, statusOptions, activeStatusFilters = [], isLocked = false, canSendEmails = false, canEmailParents = true, defaultReplyTo = "", returnTo = "" }) {
+export default function AttendanceRosterClient({ sessionId, sessionUpdatedAt = "", students, statusOptions, activeStatusFilters = [], isLocked = false, canSendEmails = false, canEmailParents = true, defaultReplyTo = "", returnTo = "" }) {
   const [rows, setRows] = useState(students);
   const [locked, setLocked] = useState(Boolean(isLocked));
   const [selectedFilters, setSelectedFilters] = useState(activeStatusFilters);
@@ -390,7 +390,7 @@ export default function AttendanceRosterClient({ sessionId, students, statusOpti
       pollAbortRef.current = controller;
 
       try {
-        const response = await fetch(`/api/attendance/sessions/${encodeURIComponent(sessionId)}`, {
+        const response = await fetch(`/api/attendance/sessions/${encodeURIComponent(sessionId)}?view=live`, {
           method: "GET",
           credentials: "same-origin",
           cache: "no-store",
@@ -399,13 +399,21 @@ export default function AttendanceRosterClient({ sessionId, students, statusOpti
         if (!response.ok) return;
         const payload = await response.json();
         if (cancelled) return;
-        const nextRowsRaw = Array.isArray(payload?.item?.students) ? payload.item.students : [];
-        setLocked(Boolean(payload?.item?.session?.isLocked));
-        if (!nextRowsRaw.length) return;
+        if (sessionUpdatedAt && String(payload?.item?.sessionUpdatedAt || "") !== String(sessionUpdatedAt)) {
+          window.location.reload();
+          return;
+        }
+        setLocked(Boolean(payload?.item?.isLocked));
 
         const currentRows = rowsRef.current;
         const currentMap = new Map(currentRows.map((row) => [row.id, row]));
-        const nextRows = mergeAttendanceRows(nextRowsRaw, currentRows, localDirtyRowsRef.current, focusedNotesRef.current);
+        const nextRows = mergeAttendanceLiveState(
+          currentRows,
+          payload?.item?.records,
+          payload?.item?.replies,
+          localDirtyRowsRef.current,
+          focusedNotesRef.current
+        );
 
         const changedRows = [];
         for (const incoming of nextRows) {
@@ -453,7 +461,7 @@ export default function AttendanceRosterClient({ sessionId, students, statusOpti
       stopPolling();
       if (pollAbortRef.current) pollAbortRef.current.abort();
     };
-  }, [sessionId]);
+  }, [sessionId, sessionUpdatedAt]);
 
   return (
     <>

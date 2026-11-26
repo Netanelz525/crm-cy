@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mergeAttendanceRows} from '../lib/attendance-roster-sync.mjs';
+import {mergeAttendanceLiveState,mergeAttendanceRows} from '../lib/attendance-roster-sync.mjs';
 import {buildAttendanceDashboard} from '../lib/attendance-dashboard.mjs';
 
 test('old save refresh and polling cannot replace text typed after a save started', () => {
@@ -32,6 +32,20 @@ test('acknowledged saves keep trailing whitespace while typing and release after
 test('untouched and newly added students accept server updates', () => {
   const incoming=[{id:'s1',noteText:'server'},{id:'s2',noteText:'new'}];
   assert.deepEqual(mergeAttendanceRows(incoming,[{id:'s1',noteText:'old'}],new Map()),incoming);
+});
+test('live attendance state updates records and replies without replacing student directory fields', () => {
+  const current=[
+    {id:'s1',label:'Student 1',phone:{primaryPhoneNumber:'0501'},status:'missing',noteText:'',whatsappReplies:[]},
+    {id:'s2',label:'Student 2',status:'missing',noteText:'',whatsappReplies:[{response_text:'old'}]}
+  ];
+  const result=mergeAttendanceLiveState(current,[{id:'s1',status:'found',statusLabel:'נמצא',noteText:'server'}],[
+    {student_id:'s1',response_text:'new'}
+  ],new Map());
+  assert.equal(result[0].label,'Student 1');
+  assert.equal(result[0].phone.primaryPhoneNumber,'0501');
+  assert.equal(result[0].status,'found');
+  assert.equal(result[0].whatsappReplies[0].response_text,'new');
+  assert.deepEqual(result[1].whatsappReplies,[]);
 });
 test('dashboard counts all attendance statuses with percentages and handles empty meetings', () => {
   const roster={session:{statusOptions:[['found','נמצא'],['missing','לא נמצא'],['available','זמין']]},students:[{status:'found'},{status:'found'},{status:'missing'},{status:'custom'}]};

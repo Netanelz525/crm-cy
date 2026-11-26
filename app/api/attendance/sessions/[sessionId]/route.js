@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { withAttendanceWhatsAppReplies } from "../../../../../lib/attendance-whatsapp-replies.js";
+import { listAttendanceWhatsAppReplies, withAttendanceWhatsAppReplies } from "../../../../../lib/attendance-whatsapp-replies.js";
 import { authenticateApiToken, readBearerToken } from "../../../../../lib/api-tokens";
 import {
   deleteAttendanceSession,
+  getAttendanceRosterLiveState,
   getAttendanceRoster,
   saveAttendanceRecord,
   updateAttendanceSessionDetails
@@ -64,6 +65,15 @@ export async function GET(request, { params }) {
   try {
     const resolvedParams = await params;
     const sessionId = clean(resolvedParams?.sessionId);
+    if (new URL(request.url).searchParams.get("view") === "live") {
+      const live = await getAttendanceRosterLiveState(sessionId);
+      if (!live) return NextResponse.json({ error: "Attendance session not found" }, { status: 404 });
+      const replies = await listAttendanceWhatsAppReplies(sessionId);
+      return NextResponse.json({
+        resource: "attendanceSessionLiveState",
+        item: { ...live, replies }
+      }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     const roster = await withAttendanceWhatsAppReplies(await getAttendanceRoster(sessionId));
     if (!roster) {
       return NextResponse.json({ error: "Attendance session not found" }, { status: 404 });

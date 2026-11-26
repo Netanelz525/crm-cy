@@ -580,6 +580,7 @@ export default async function AttendanceSessionPage({ params, searchParams }) {
       <AttendanceRosterClient
         key={sessionId}
         sessionId={roster.session.id}
+        sessionUpdatedAt={roster.session.updatedAt}
         students={roster.students}
         statusOptions={statusOptions}
         activeStatusFilters={activeStatusFilters}
