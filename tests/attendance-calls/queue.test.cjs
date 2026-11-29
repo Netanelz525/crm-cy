@@ -218,6 +218,22 @@ test('attendance calls: SQL queue, leases, authorization, outcomes and atomic wr
  assert.equal((await api.claimAttendanceCall('meeting',a)).lead,null);
  await api.finishAttendanceCall('meeting',{studentId:immediate.lead.studentId,token:immediate.lead.token,outcome:'completed'},b);
  assert.equal((await api.claimAttendanceCall('meeting',a)).lead,null);
+ // A newly added, never-called invitee must precede an older no-answer retry.
+ // Once every invitee has one attempt, retries proceed in chronological order.
+ const beforeFairness=students;
+ students=[{id:'retry-old',label:'Retry',phone:'0501234567',status:'missing'},
+   {id:'first-new',label:'New',phone:'0501234567',status:'missing'}];
+ await db.query("INSERT INTO attendance_call_leads(session_id,student_id,outcome,available_at) VALUES('meeting','retry-old','no_answer',now()-interval '1 day')");
+ await db.query("INSERT INTO attendance_call_attempts(token,session_id,student_id,caller_user_id,outcome) VALUES('fairness-old','meeting','retry-old','a','no_answer')");
+ const firstContact=await api.claimAttendanceCall('meeting',a);
+ assert.equal(firstContact.lead.studentId,'first-new');
+ assert.equal((await api.claimAttendanceCall('meeting',a)).lead.token,firstContact.lead.token);
+ await api.finishAttendanceCall('meeting',{studentId:firstContact.lead.studentId,token:firstContact.lead.token,outcome:'no_answer'},a);
+ const secondRound=await api.claimAttendanceCall('meeting',a);
+ assert.equal(secondRound.lead.studentId,'retry-old');
+ await api.finishAttendanceCall('meeting',{studentId:secondRound.lead.studentId,token:secondRound.lead.token,outcome:'no_answer'},a);
+ assert.equal((await api.claimAttendanceCall('meeting',a)).lead.studentId,'first-new');
+ students=beforeFairness;
  const unlocked=await api.setPublicCallLink('meeting',true,manager);await db.query("UPDATE attendance_sessions SET is_locked=true");await assert.rejects(api.publicCallState(unlocked.token),e=>e.status===403);
 
 });
