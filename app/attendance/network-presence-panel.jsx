@@ -2,6 +2,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { PRESENCE_MESSAGES } from '../../lib/presence-messages.mjs';
+import { automaticPresenceChanged } from '../../lib/attendance-presence-schedule.mjs';
 import { syncAttendanceNetworkPresenceAction, setAttendancePresenceAutomaticAction, refreshAttendancePresenceAutomaticAction } from './actions';
 
 export default function NetworkPresencePanel({ sessionId, result, syncedAt, disabledReason = '', autoUntil = null, nextAt = null }) {
@@ -21,9 +22,15 @@ export default function NetworkPresencePanel({ sessionId, result, syncedAt, disa
     async function refresh() {
       if (running || stopped) return;
       running = true;
-      try { await refreshAttendancePresenceAutomaticAction(sessionId); }
+      try {
+        const result = await refreshAttendancePresenceAutomaticAction(sessionId);
+        // A browser checks every minute, while the job is due only every 30
+        // minutes. Reloading the full server page on every no-op check used to
+        // re-read the entire student directory from Neon hundreds of times.
+        if (!stopped && automaticPresenceChanged(result)) router.refresh();
+      }
       catch { /* Persisted provider errors remain visible after refresh. */ }
-      finally { running = false; if (!stopped) router.refresh(); }
+      finally { running = false; }
     }
     // The server claims only due intervals, so screen and background triggers cannot double-sync.
     refresh();

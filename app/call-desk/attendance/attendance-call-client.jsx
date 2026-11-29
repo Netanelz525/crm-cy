@@ -182,7 +182,7 @@ export default function AttendanceCallClient({ sessionId, title, locked, statusO
       finally { loading = false; }
     }
     refresh();
-    const timer = setInterval(refresh, 15000);
+    const timer = setInterval(refresh, 60000);
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => { cancelled = true; clearInterval(timer); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };

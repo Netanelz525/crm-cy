@@ -582,7 +582,7 @@ export async function refreshAttendancePresenceAutomaticAction(sessionId) {
   await requireAttendanceUser();
   const id = clean(sessionId);
   if (!id) throw new Error('Missing attendance session id.');
-  await runAttendancePresenceAutomatic(id);
+  return runAttendancePresenceAutomatic(id);
 }
 
 export async function duplicateAttendanceSessionAction(formData) {

@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
 import { migrateAttendancePresence } from '../lib/attendance-presence-policy.mjs';
-import { setAutomaticPresence, runAutomaticPresence } from '../lib/attendance-presence-schedule.mjs';
+import { automaticPresenceChanged, setAutomaticPresence, runAutomaticPresence } from '../lib/attendance-presence-schedule.mjs';
+
+test('browser refreshes the heavy meeting page only when an automatic sync actually ran', () => {
+  assert.equal(automaticPresenceChanged({ processed: 0 }), false);
+  assert.equal(automaticPresenceChanged(null), false);
+  assert.equal(automaticPresenceChanged({ processed: 1 }), true);
+});
 
 test('automatic presence expires after four hours, runs only due jobs and can be disabled', async () => {
   const db = new PGlite();

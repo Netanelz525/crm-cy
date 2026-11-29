@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentAppUser, listAppUsers } from "../../../lib/rbac";
-import { listAllNeonStudents } from "../../../lib/neon-students";
+import { listNeonStudentCallCards } from "../../../lib/neon-students";
 import { listCallAssignments } from "../../../lib/student-call-assignments";
 import { listMyCallSessions } from "../../../lib/attendance-calls";
 
 export default async function CallDeskManagePage() {
   const user=await getCurrentAppUser(); if(!user)redirect("/sign-in"); if(!user.is_manager&&!user.is_super_admin)redirect("/unauthorized");
-  const [students,users,assignments]=await Promise.all([listAllNeonStudents(),listAppUsers(),listCallAssignments()]);
+  const [users,assignments]=await Promise.all([listAppUsers(),listCallAssignments()]);
+  const students=await listNeonStudentCallCards([...new Set(assignments.flatMap(item=>[item.student_id,item.assignee_student_id]).filter(Boolean))]);
   const names=new Map(students.map((s)=>[s.id,s.label||s.name||s.id])); const userNames=new Map(users.map((u)=>[u.clerk_user_id,u.display_name||u.email]));
   const pending=assignments.filter((a)=>a.status==="pending").length, completed=assignments.filter((a)=>a.status==="completed").length;
   const callSessions = await listMyCallSessions(user);
