@@ -65,7 +65,7 @@ async function sendingModule(options = {}) {
   return[];
  };
  const module=await load('../lib/attendance-whatsapp.js',{
-  'node:crypto':{randomUUID},'./db':{sql,initDb:async()=>{},ensureDbFeature:async(_key,_version,migrate)=>migrate()},
+  'node:crypto':{randomUUID},'./whatsapp-template-cache.js':{cachedWhatsAppTemplates:async(_key,load)=>load(),templateRetrySeconds:()=>3600},'./db':{sql,initDb:async()=>{},ensureDbFeature:async(_key,_version,migrate)=>migrate()},
   './attendance':{buildAttendanceStatusLabels:()=>({found:'נמצא',available:'זמין',unavailable:'לא זמין'}),getAttendanceRoster:async()=>roster,normalizeAttendanceStatus:v=>v,saveAttendanceRecord:async record=>saved.push(record)},
   './neon-students':{getNeonStudentById:async()=>student},
   './whatsapp-channel-config.mjs':{coexistenceWhatsAppConfig:()=>({templatesUrl:'https://example.invalid/templates',messagesUrl:'https://example.invalid/messages',accessToken:'test'})},
