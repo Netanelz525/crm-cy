@@ -11,13 +11,14 @@ async function fixture() {
     if (text.startsWith('INSERT')) { if(!rows.has(key)) rows.set(key,{next:0}); return []; }
     if (text.startsWith('SELECT')) return rows.has(key) ? [rows.get(key)] : [];
     if (text.includes("INTERVAL '60 seconds'")) {
-      const row=rows.get(key); if(row.next>Date.now())return[];
-      row.next=Date.now()+60000; return[{account_key:key}];
+      const manual=values[0], account=values[1], row=rows.get(account);
+      if(row.running || (row.next>Date.now() && !(manual && (!row.probed || row.probed<=Date.now()-300000))))return[];
+      row.running=true;row.next=Date.now()+60000;if(manual)row.probed=Date.now();return[{account_key:account}];
     }
     if (text.includes('SET templates=')) {
-      Object.assign(rows.get(values[1]),{templates:JSON.parse(values[0]),fetched_at:new Date(),next:Date.now()+21600000}); return[];
+      Object.assign(rows.get(values[1]),{templates:JSON.parse(values[0]),fetched_at:new Date(),next:Date.now()+21600000,running:false}); return[];
     }
-    if (text.includes('last_error_code=')) { rows.get(values[2]).next=Date.now()+values[0]*1000; return[]; }
+    if (text.includes('last_error_code=')) { Object.assign(rows.get(values[2]),{next:Date.now()+values[0]*1000,running:false}); return[]; }
     return [];
   };
   const context=vm.createContext({Date,Number,String,Array,Object,JSON,Math,Error});
@@ -62,4 +63,17 @@ test('cooldown respects provider estimates without storing credentials or accoun
   assert.equal(f.templateRetrySeconds({get:name=>name==='x-business-use-case-usage'?JSON.stringify({account:[{estimated_time_to_regain_access:90}]}):null},{error:{code:80008}}),5400);
   await f.cachedWhatsAppTemplates('https://example/account/templates',async()=>[]);
   assert.match([...f.rows.keys()][0],/^[a-f0-9]{64}$/);
+});
+
+test('explicit manual probe can check recovery during cooldown, at most once in five minutes',async()=>{
+  const f=await fixture();let calls=0;
+  const blocked=async()=>{calls++;throw Object.assign(new Error('Meta 80008'),{providerCode:80008,retrySeconds:3600});};
+  await assert.rejects(f.cachedWhatsAppTemplates('account',blocked),/80008/);
+  await assert.rejects(f.cachedWhatsAppTemplates('account',blocked,{manualProbe:true}),/80008/);
+  await assert.rejects(f.cachedWhatsAppTemplates('account',blocked,{manualProbe:true}),/מושהית/);
+  assert.equal(calls,2);
+  [...f.rows.values()][0].probed=Date.now()-301000;
+  const recovered=await f.cachedWhatsAppTemplates('account',async()=>{calls++;return[{name:'approved'}];},{manualProbe:true});
+  assert.equal(recovered[0].name,'approved');assert.equal(calls,3);
+  assert.equal((await f.cachedWhatsAppTemplates('account',blocked))[0].name,'approved');
 });

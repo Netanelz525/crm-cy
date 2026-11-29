@@ -445,6 +445,20 @@ export async function setAttendanceSessionManualStudentAction(formData) {
   return { ok: true, studentId, selected };
 }
 
+export async function retryAttendanceWhatsAppTemplatesAction(formData) {
+  const user = await requireAttendanceUser();
+  if (!user.is_manager && !user.is_super_admin) throw new Error("נדרשת הרשאת מנהל.");
+  const sessionId = clean(formData.get("sessionId"));
+  if (!sessionId || !await getAttendanceSessionById(sessionId)) throw new Error("המפגש לא נמצא.");
+  let errorMessage = "";
+  try {
+    await listWhatsAppCoexistenceApprovedTemplates({ manualProbe: true });
+  } catch (error) {
+    errorMessage = clean(error?.message) || "בדיקת ספק WhatsApp נכשלה.";
+  }
+  redirect(`/attendance/${sessionId}?${errorMessage ? "whatsappError=" + encodeURIComponent(errorMessage) : "whatsappCatalogReady=1"}`);
+}
+
 export async function sendAttendanceSessionWhatsAppAction(formData) {
   const user = await requireAttendanceUser();
   const sessionId = clean(formData.get("sessionId"));
