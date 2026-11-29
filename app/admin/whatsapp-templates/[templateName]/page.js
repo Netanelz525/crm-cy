@@ -31,6 +31,7 @@ export default async function WhatsAppTemplateDetailPage({ params }) {
   return (
     <>
       <AdminPageHeader title={`תבנית WhatsApp: ${template.displayName || name}`} description="עמוד עצמאי לתצוגת התבנית המאושרת, מיפוי שדות ה־CRM ובדיקת שליחה בטוחה למספר אחד." />
+      {raw?.catalogSource === "verified_snapshot" ? <div className="notice">מוצג עותק התבנית שאומת מול Dualhook. רענון הרשימה מוגבל כרגע; השליחה תיבדק על ידי הספק.</div> : null}
       {loadError ? <div className="notice error">{loadError}</div> : null}
       <WhatsAppTemplateDetailClient template={template} saveAction={saveWhatsAppTemplateConfigAction} testAction={testWhatsAppTemplateAction} activity={activity} />
     </>

@@ -65,7 +65,7 @@ async function sendingModule(options = {}) {
   return[];
  };
  const module=await load('../lib/attendance-whatsapp.js',{
-  'node:crypto':{randomUUID},'./whatsapp-template-cache.js':{cachedWhatsAppTemplates:async(_key,load)=>load(),templateRetrySeconds:()=>3600},'./db':{sql,initDb:async()=>{},ensureDbFeature:async(_key,_version,migrate)=>migrate()},
+  'node:crypto':{randomUUID},'./attendance-template-snapshot.mjs':{verifiedAttendanceTemplateSnapshot:()=>options.catalogSnapshot||[]},'./whatsapp-template-cache.js':{cachedWhatsAppTemplates:async(_key,load)=>{if(options.catalogError)throw options.catalogError;return load();},templateRetrySeconds:()=>3600},'./db':{sql,initDb:async()=>{},ensureDbFeature:async(_key,_version,migrate)=>migrate()},
   './attendance':{buildAttendanceStatusLabels:()=>({found:'נמצא',available:'זמין',unavailable:'לא זמין'}),getAttendanceRoster:async()=>roster,normalizeAttendanceStatus:v=>v,saveAttendanceRecord:async record=>saved.push(record)},
   './neon-students':{getNeonStudentById:async()=>student},
   './whatsapp-channel-config.mjs':{coexistenceWhatsAppConfig:()=>({templatesUrl:'https://example.invalid/templates',messagesUrl:'https://example.invalid/messages',accessToken:'test'})},
@@ -256,4 +256,22 @@ test('named and positional template values normalize forbidden whitespace identi
   assert.equal(parameters[0].text,'ראשון שני שלישי');
   if(parameterFormat==='named')assert.equal(parameters[0].parameter_name,'message');
  }
+});
+
+test('verified account snapshot lets the meeting send despite catalog throttling, with all six approved values',async()=>{
+  const raw={name:'attendance_status_update_v1',language:'he',status:'APPROVED',components:[
+    {type:'BODY',text:'שלום {{1}}, מפגש {{2}}: {{3}} עבור {{4}}, {{5}} או {{6}}'},
+    {type:'BUTTONS',buttons:[{type:'QUICK_REPLY',text:'אפשרות 1'},{type:'QUICK_REPLY',text:'אפשרות 2'}]}
+  ]};
+  const f=await sendingModule({catalogError:Object.assign(new Error('limited'),{providerCode:80008}),catalogSnapshot:[raw]});
+  const result=await f.module.sendAttendanceSessionWhatsApp(legacyArgs);
+  assert.equal(result.sent,1);assert.equal(result.failed,0);
+  const outbound=f.sent.find(item=>item.template);
+  assert.equal(outbound.template.components[0].parameters.length,6);
+  assert.equal(f.sent.some(item=>typeof item==='string'),false);
+});
+test('catalog authorization errors do not use the emergency snapshot',async()=>{
+  const f=await sendingModule({catalogError:Object.assign(new Error('bad token'),{providerCode:190}),catalogSnapshot:[{name:'attendance_status_update_v1'}]});
+  await assert.rejects(f.module.listWhatsAppCoexistenceApprovedTemplates(),/bad token/);
+  assert.equal(f.sent.length,0);
 });
