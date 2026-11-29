@@ -1,4 +1,4 @@
-import DuplicateMeetingSubmit from "../duplicate-meeting-submit";
+import DuplicateMeetingForm from "../duplicate-meeting-form";
 import {listAttendanceMessagePresets} from "../../../lib/attendance";
 import NetworkPresencePanel from "../network-presence-panel";
 import AttendanceLockDateField from "../lock-date-field";
@@ -22,7 +22,6 @@ import {
   sendAttendanceSessionEmailsAction,
   sendAttendanceSessionWhatsAppAction,
   sendAttendanceSessionWhatsAppApprovedTemplateAction,
-  duplicateAttendanceSessionAction,
   restoreAttendanceMessagePresetAction,
   sendAttendanceInvitationAction,
   setAttendanceSessionLockAction,
@@ -190,15 +189,7 @@ export default async function AttendanceSessionPage({ params, searchParams }) {
         <p className="muted">סוג מפגש: {roster.session.sessionTypeLabel} · נוצר: {roster.session.createdAt ? new Date(roster.session.createdAt).toLocaleString('he-IL', {timeZone:'Asia/Jerusalem', dateStyle:'short', timeStyle:'short'}) : '—'}</p>
         <Link className="quick-action-btn quick-action-outline" href="/attendance">חזרה למפגשים</Link>
       </div>
-      <details className="card"><summary>שכפל מפגש זה</summary>
-        <form action={duplicateAttendanceSessionAction} className="grid" style={{marginTop:12}}>
-          <input type="hidden" name="sourceSessionId" value={sessionId}/>
-          <label>שם המפגש החדש<input name="title" defaultValue={`${roster.session.displayTitle} - חדש`} required/></label>
-          <label>תאריך המפגש החדש<input name="sessionDate" type="date" defaultValue={israelDate()} required/></label>
-          <p className="muted">העתקת הגדרות ההודעות, WhatsApp, קבצים שמורים, סטטוסים ייחודיים ורשימת התלמידים למפגש חדש.</p>
-          <DuplicateMeetingSubmit/>
-        </form>
-      </details>
+      <DuplicateMeetingForm session={roster.session} />
       {roster.session.isLocked ? <div className="attendance-lock-banner" role="status">
         <strong>המפגש בארכיון ונעול לעדכונים.</strong>
         <p>כדי לשנות נוכחות יש לפתוח את הנעילה.</p>
