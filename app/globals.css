@@ -7808,8 +7808,12 @@ td {
   input[type=checkbox], input[type=radio] { min-height: 22px; width: 22px; }
   .btn, .quick-action-btn, .chip-link { min-height: 44px; border-radius: 12px; }
   .student-detail-page .student-topbar h1 { font-size: 22px; }
-  .student-detail-page .student-actions { display: flex; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 8px; width: 100%; }
-  .student-detail-page .student-actions > * { flex: 0 0 auto; }
+  .student-detail-page .student-topbar > div { min-width: 0; width: 100%; }
+  .student-detail-page .student-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; overflow: visible; width: 100%; }
+  .student-detail-page .student-actions > * { min-width: 0; width: 100%; }
+  .student-detail-page .student-actions .btn { width: 100%; white-space: normal; text-align: center; }
+  .student-detail-page .student-actions > .btn-edit { order: -1; grid-column: 1 / -1; }
+  .student-detail-page .student-delete-form { display: block; }
   .student-detail-page .student-meta-line { gap: 6px; }
   .student-detail-page .meta-chip { font-size: 11px; border-radius: 8px; padding: 5px 9px; }
   .attendance-table { min-width: 0; }
@@ -8046,3 +8050,5 @@ button.attendance-status-option:focus-visible { outline: 3px solid #93c5fd; outl
     padding: 12px;
   }
 }
+
+.student-information-form { scroll-margin-top: 110px; }
