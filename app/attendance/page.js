@@ -1,4 +1,3 @@
-import DuplicateMeetingForm from "./duplicate-meeting-form";
 import MeetingQuickOverview from "./meeting-quick-overview";
 import { attendanceListState, attendanceListHref } from "../../lib/attendance-list-view.mjs";
 import AttendanceLockDateField from "./lock-date-field";
@@ -250,6 +249,7 @@ export default async function AttendancePage({ searchParams }) {
   const listHref = changes => attendanceListHref(resolvedSearchParams, changes);
   const sessionDateFrom = sessionListFilters.dateFrom;
   const sessionDateTo = sessionListFilters.dateTo;
+  const templateSessions = await listAttendanceSessions({ limit: 1000 });
   const sessions = await listAttendanceSessions({
     dateFrom: sessionDateFrom,
     dateTo: sessionDateTo,
@@ -318,7 +318,7 @@ export default async function AttendancePage({ searchParams }) {
               <span className="muted">מבנה ממפגש קודם</span>
               <select name="templateSessionId" defaultValue="">
                 <option value="">יצירה רגילה ללא העתקת מבנה</option>
-                {sessions.map((session) => (
+                {templateSessions.map((session) => (
                   <option key={`template-${session.id}`} value={session.id}>
                     {formatSessionLabel(session)}
                     {session.responsibleDisplayName ? ` | אחראים: ${session.responsibleDisplayName}` : ""}
@@ -521,7 +521,6 @@ export default async function AttendancePage({ searchParams }) {
                   </Link>
                   <MeetingQuickOverview sessionId={session.id} />
                   <details className="attendance-session-actions"><summary>ניהול מפגש</summary>
-                  <DuplicateMeetingForm session={session} />
                   {canManageSessionLock ? (
                     <form action={setAttendanceSessionLockAction}>
                       <input type="hidden" name="sessionId" value={session.id} />
