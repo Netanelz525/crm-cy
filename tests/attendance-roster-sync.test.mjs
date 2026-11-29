@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mergeAttendanceLiveState,mergeAttendanceRows} from '../lib/attendance-roster-sync.mjs';
+import {attendanceSessionVersionChanged,mergeAttendanceLiveState,mergeAttendanceRows} from '../lib/attendance-roster-sync.mjs';
 import {buildAttendanceDashboard} from '../lib/attendance-dashboard.mjs';
 
 test('old save refresh and polling cannot replace text typed after a save started', () => {
@@ -57,4 +57,13 @@ test('dashboard counts all attendance statuses with percentages and handles empt
   assert.equal(result.statuses.find(s=>s.value==='available').count,0);
   const empty=buildAttendanceDashboard({...roster,students:[]});
   assert.equal(empty.total,0);assert(empty.statuses.every(s=>s.percentage===0));
+});
+
+test("session versions compare instants across server and JSON date serialization", () => {
+  const date = new Date("2026-11-29T07:34:40.000Z");
+  assert.equal(attendanceSessionVersionChanged(date, date.toISOString()), false);
+  assert.equal(attendanceSessionVersionChanged(date, "2026-11-29T09:34:40+02:00"), false);
+  assert.equal(attendanceSessionVersionChanged(date, "2026-11-29T07:35:00Z"), true);
+  assert.equal(attendanceSessionVersionChanged(date, null), false);
+  assert.equal(attendanceSessionVersionChanged(date, "invalid"), false);
 });

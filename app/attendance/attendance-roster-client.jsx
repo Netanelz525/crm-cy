@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { mergeAttendanceLiveState, mergeAttendanceRows } from "../../lib/attendance-roster-sync.mjs";
+import { attendanceSessionVersionChanged, mergeAttendanceLiveState, mergeAttendanceRows } from "../../lib/attendance-roster-sync.mjs";
 import { startVisiblePolling } from "../../lib/visible-polling.js";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { saveAttendanceRecordAction } from "./actions";
@@ -113,6 +113,7 @@ function rowMatchesFilters(row, selectedFilters, query, contactFilter = "all") {
 
 export default function AttendanceRosterClient({ sessionId, sessionUpdatedAt = "", students, statusOptions, activeStatusFilters = [], isLocked = false, canSendEmails = false, canEmailParents = true, defaultReplyTo = "", returnTo = "" }) {
   const [rows, setRows] = useState(students);
+  const [sessionChanged, setSessionChanged] = useState(false);
   const [locked, setLocked] = useState(Boolean(isLocked));
   const [selectedFilters, setSelectedFilters] = useState(activeStatusFilters);
   const [contactFilter, setContactFilter] = useState("all");
@@ -399,9 +400,8 @@ export default function AttendanceRosterClient({ sessionId, sessionUpdatedAt = "
         if (!response.ok) return;
         const payload = await response.json();
         if (cancelled) return;
-        if (sessionUpdatedAt && String(payload?.item?.sessionUpdatedAt || "") !== String(sessionUpdatedAt)) {
-          window.location.reload();
-          return;
+        if (attendanceSessionVersionChanged(sessionUpdatedAt, payload?.item?.sessionUpdatedAt)) {
+          setSessionChanged(true);
         }
         setLocked(Boolean(payload?.item?.isLocked));
 
@@ -465,6 +465,7 @@ export default function AttendanceRosterClient({ sessionId, sessionUpdatedAt = "
 
   return (
     <>
+      {sessionChanged ? <div className="attendance-lock-banner" role="status">הגדרות המפגש השתנו. אפשר להשלים את הפעולה הנוכחית ואז <button type="button" onClick={() => window.location.reload()}>לרענן את המפגש</button>.</div> : null}
       {externalNotices.length ? (
         <div className="attendance-live-notices" aria-live="polite">
           {externalNotices.map((notice) => (
