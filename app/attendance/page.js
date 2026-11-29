@@ -1,3 +1,4 @@
+import DuplicateMeetingForm from "./duplicate-meeting-form";
 import MeetingQuickOverview from "./meeting-quick-overview";
 import { attendanceListState, attendanceListHref } from "../../lib/attendance-list-view.mjs";
 import AttendanceLockDateField from "./lock-date-field";
@@ -520,6 +521,7 @@ export default async function AttendancePage({ searchParams }) {
                   </Link>
                   <MeetingQuickOverview sessionId={session.id} />
                   <details className="attendance-session-actions"><summary>ניהול מפגש</summary>
+                  <DuplicateMeetingForm session={session} />
                   {canManageSessionLock ? (
                     <form action={setAttendanceSessionLockAction}>
                       <input type="hidden" name="sessionId" value={session.id} />

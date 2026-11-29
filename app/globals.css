@@ -8001,3 +8001,48 @@ button.attendance-status-option:focus-visible { outline: 3px solid #93c5fd; outl
   width: auto;
   min-height: 44px;
 }
+
+.attendance-message-summary > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.attendance-message-summary-action {
+  flex-shrink: 0;
+  min-height: 44px;
+}
+
+.attendance-session-actions > summary {
+  min-height: 44px;
+  cursor: pointer;
+  padding-block: 10px;
+}
+
+@media (max-width: 900px) {
+  .attendance-message-summary {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .attendance-message-summary-action {
+    align-self: flex-start;
+    white-space: normal;
+  }
+
+  .attendance-message-grid,
+  .attendance-session-actions .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .attendance-session-actions,
+  .attendance-session-actions .card,
+  .attendance-session-actions input,
+  .attendance-session-actions button {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .attendance-session-actions .card {
+    padding: 12px;
+  }
+}
