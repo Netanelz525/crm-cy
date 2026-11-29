@@ -356,7 +356,7 @@ export default async function NeonStudentPage({ params, searchParams }) {
           </div>
           <div className="student-actions student-actions-wrap">
             {canManageStudent ? <Link className="btn btn-ghost" href="/neon">חזרה לרשימת תלמידים</Link> : null}
-            {canManageStudent ? <Link className="btn btn-ghost" href={`/neon/students/${studentId}?payments=1#payments`}>תשלומים</Link> : null}
+            {canManageStudent ? <Link className="btn btn-ghost" href={`/neon/students/${studentId}#payments`}>תשלומים</Link> : null}
             {canManageStudent ? (
               <Link
                 className="btn btn-ghost"
@@ -369,7 +369,7 @@ export default async function NeonStudentPage({ params, searchParams }) {
               <>
                 <Link
                   className="btn btn-ghost"
-                  href={advancedMode ? `/neon/students/${studentId}?edit=1` : `/neon/students/${studentId}?edit=1&advanced=1`}
+                  href={advancedMode ? `/neon/students/${studentId}?edit=1#student-information` : `/neon/students/${studentId}?edit=1&advanced=1#student-information`}
                 >
                   {advancedMode ? "מעבר לעריכה רגילה" : "עריכה מתקדמת"}
                 </Link>
@@ -379,7 +379,7 @@ export default async function NeonStudentPage({ params, searchParams }) {
                 </Link>
               </>
             ) : canEdit ? (
-              <Link className="btn btn-edit" href={`/neon/students/${studentId}?edit=1`}>
+              <Link className="btn btn-edit" href={`/neon/students/${studentId}?edit=1#student-information`}>
                 <span className="btn-icon-badge" aria-hidden="true">✎</span>
                 <span>עריכת שדות</span>
               </Link>
@@ -427,8 +427,90 @@ export default async function NeonStudentPage({ params, searchParams }) {
       {paymentLinked ? <div className="ok">התשלום שויך לתלמיד.</div> : null}
       {paymentUnlinked ? <div className="ok">שיוך התשלום הוסר.</div> : null}
 
+      {editMode ? (
+        <form id="student-information" className="student-information-form" action={updateNeonStudentAction}>
+          <div className="sticky-save-bar">
+            <div className="editor-action-bar">
+              <div className="editor-action-bar-group">
+                <Link className="btn btn-close" href={`/neon/students/${studentId}`}>
+                  <span className="btn-icon-badge" aria-hidden="true">×</span>
+                  <span>סגור עריכה</span>
+                </Link>
+                <span className="editor-action-hint">סרגל הפעולות נשאר זמין לאורך כל העריכה.</span>
+              </div>
+              <div className="editor-action-bar-group" style={{ justifyContent: "flex-end" }}>
+                <input type="hidden" name="studentId" value={studentId} />
+                <button className="btn btn-save" type="submit">שמור שינויים</button>
+              </div>
+            </div>
+          </div>
+
+          <div className="card edit-focus-card">
+            <h3 className="edit-focus-title">עריכה מהירה</h3>
+            <div className="grid">
+              {TOP_EDIT_FIELDS.map((field) => (
+                <div key={field.key}>
+                  <label>{field.label}</label>
+                  <EditField field={field} value={editValues[field.key] || ""} />
+                </div>
+              ))}
+            </div>
+            <p className="muted" style={{ marginTop: 8, marginBottom: 0 }}>
+              טלפונים ואימיילים נוספים מוסתרים כברירת מחדל. להצגה שלהם בחר "עריכה מתקדמת".
+            </p>
+          </div>
+
+          <div className="card">
+            <MarriedStudentFields student={student}/>
+            {FIELD_SECTIONS.map((section) => {
+              const sectionFields = section.fields.filter((field) => {
+                if (TOP_EDIT_KEYS.has(field.key)) return false;
+                if (field.marriedOnly) return false;
+                if (!advancedMode && isAdvancedOnlyField(field.key)) return false;
+                return true;
+              });
+              if (!sectionFields.length) return null;
+
+              return (
+                <div key={section.title} className="card" style={{ marginBottom: 12 }}>
+                  <h3>{section.title}</h3>
+                  <div className="grid">
+                    {sectionFields.map((field) => (
+                      <div key={field.key}>
+                        <label>{field.label}</label>
+                        <EditField field={field} value={editValues[field.key] || ""} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </form>
+      ) : (
+        <div className="card">
+          <h3>פרטי הכרטיס</h3>
+          {!sections.length ? (
+            <div className="muted">לא נמצא מידע להצגה.</div>
+          ) : (
+            sections.map((section) => (
+              <div key={section.title} className="card" style={{ marginBottom: 12 }}>
+                <h4>{section.title}</h4>
+                <div className="grid">
+                  {section.fields.map(({ field, value }) => (
+                    <div key={field.key}>
+                      <b>{field.label}:</b> {formatDisplayValue(field, value)}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
       {canManageWhatsAppAgent ? (
-        <details id="whatsapp-agent" className="card">
+        <details key={`agent-${studentId}-${editMode}`} id="whatsapp-agent" className="card">
           <summary className="linked-records-toggle">
             <div>
               <h3 style={{ marginTop: 0 }}>חיבור סוכן WhatsApp</h3>
@@ -500,7 +582,7 @@ export default async function NeonStudentPage({ params, searchParams }) {
         </details>
       ) : null}
 
-      <details className="card student-request-card">
+      <details key={`requests-${studentId}-${editMode}`} className="card student-request-card">
         <summary className="linked-records-toggle">
           <div>
             <h3 style={{ marginTop: 0 }}>בקשה לאישורים וקבלות</h3>
@@ -551,7 +633,7 @@ export default async function NeonStudentPage({ params, searchParams }) {
       </details>
 
       {canManageStudent ? (
-        <details id="payments" className="card linked-records-panel" open={clean(resolvedSearchParams?.payments) === "1"}>
+        <details key={`payments-${studentId}-${editMode}`} id="payments" className="card linked-records-panel">
           <summary className="linked-records-toggle">
             <div>
               <h3>תשלומים</h3>
@@ -790,87 +872,7 @@ export default async function NeonStudentPage({ params, searchParams }) {
         </div>
       </details>
 
-      {editMode ? (
-        <form action={updateNeonStudentAction}>
-          <div className="sticky-save-bar">
-            <div className="editor-action-bar">
-              <div className="editor-action-bar-group">
-                <Link className="btn btn-close" href={`/neon/students/${studentId}`}>
-                  <span className="btn-icon-badge" aria-hidden="true">×</span>
-                  <span>סגור עריכה</span>
-                </Link>
-                <span className="editor-action-hint">סרגל הפעולות נשאר זמין לאורך כל העריכה.</span>
-              </div>
-              <div className="editor-action-bar-group" style={{ justifyContent: "flex-end" }}>
-                <input type="hidden" name="studentId" value={studentId} />
-                <button className="btn btn-save" type="submit">שמור שינויים</button>
-              </div>
-            </div>
-          </div>
 
-          <div className="card edit-focus-card">
-            <h3 className="edit-focus-title">עריכה מהירה</h3>
-            <div className="grid">
-              {TOP_EDIT_FIELDS.map((field) => (
-                <div key={field.key}>
-                  <label>{field.label}</label>
-                  <EditField field={field} value={editValues[field.key] || ""} />
-                </div>
-              ))}
-            </div>
-            <p className="muted" style={{ marginTop: 8, marginBottom: 0 }}>
-              טלפונים ואימיילים נוספים מוסתרים כברירת מחדל. להצגה שלהם בחר "עריכה מתקדמת".
-            </p>
-          </div>
-
-          <div className="card">
-            <MarriedStudentFields student={student}/>
-            {FIELD_SECTIONS.map((section) => {
-              const sectionFields = section.fields.filter((field) => {
-                if (TOP_EDIT_KEYS.has(field.key)) return false;
-                if (field.marriedOnly) return false;
-                if (!advancedMode && isAdvancedOnlyField(field.key)) return false;
-                return true;
-              });
-              if (!sectionFields.length) return null;
-
-              return (
-                <div key={section.title} className="card" style={{ marginBottom: 12 }}>
-                  <h3>{section.title}</h3>
-                  <div className="grid">
-                    {sectionFields.map((field) => (
-                      <div key={field.key}>
-                        <label>{field.label}</label>
-                        <EditField field={field} value={editValues[field.key] || ""} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </form>
-      ) : (
-        <div className="card">
-          <h3>פרטי הכרטיס</h3>
-          {!sections.length ? (
-            <div className="muted">לא נמצא מידע להצגה.</div>
-          ) : (
-            sections.map((section) => (
-              <div key={section.title} className="card" style={{ marginBottom: 12 }}>
-                <h4>{section.title}</h4>
-                <div className="grid">
-                  {section.fields.map(({ field, value }) => (
-                    <div key={field.key}>
-                      <b>{field.label}:</b> {formatDisplayValue(field, value)}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      )}
     </div>
   );
 }
