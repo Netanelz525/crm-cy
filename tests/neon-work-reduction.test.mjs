@@ -23,7 +23,7 @@ function surface(){const handlers=new Map();return {visibilityState:'visible',ad
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 test('foreground polling keeps its cadence, sleeps when hidden, resumes immediately, and cleans up',async()=>{
  const doc=surface(),win=surface();let tick,calls=0,pauses=0,cleared=false;
- const stop=startVisiblePolling(async()=>{calls++;},{document:doc,window:win,intervalMs:10000,onPause:()=>pauses++,setInterval:(fn,ms)=>{assert.equal(ms,10000);tick=fn;return 17;},clearInterval:id=>{assert.equal(id,17);cleared=true;}});
+ const stop=startVisiblePolling(async()=>{calls++;},{document:doc,window:win,intervalMs:10000,minIntervalMs:0,onPause:()=>pauses++,setInterval:(fn,ms)=>{assert.equal(ms,10000);tick=fn;return 17;},clearInterval:id=>{assert.equal(id,17);cleared=true;}});
  await settle();assert.equal(calls,1);tick();await settle();assert.equal(calls,2);
  doc.visibilityState='hidden';doc.fire('visibilitychange');tick();win.fire('focus');await settle();assert.equal(calls,2);assert.equal(pauses,1);
  doc.visibilityState='visible';doc.fire('visibilitychange');await settle();assert.equal(calls,3);
@@ -31,10 +31,17 @@ test('foreground polling keeps its cadence, sleeps when hidden, resumes immediat
 });
 test('slow requests cannot overlap even when a timer and focus arrive together',async()=>{
  const doc=surface(),win=surface();let tick,finish,calls=0;
- const stop=startVisiblePolling(()=>{calls++;return new Promise(resolve=>{finish=resolve;});},{document:doc,window:win,intervalMs:10000,setInterval:fn=>{tick=fn;return 1;},clearInterval:()=>{}});
+ const stop=startVisiblePolling(()=>{calls++;return new Promise(resolve=>{finish=resolve;});},{document:doc,window:win,intervalMs:10000,minIntervalMs:0,setInterval:fn=>{tick=fn;return 1;},clearInterval:()=>{}});
  tick();win.fire('focus');assert.equal(calls,1);finish();await settle();tick();assert.equal(calls,2);stop();finish();await settle();
 });
 test('a tab opened in the background makes no initial database request',async()=>{
  const doc=surface(),win=surface();doc.visibilityState='hidden';let calls=0;
- const stop=startVisiblePolling(async()=>calls++,{document:doc,window:win,intervalMs:10000,setInterval:()=>1,clearInterval:()=>{}});await settle();assert.equal(calls,0);doc.visibilityState='visible';doc.fire('visibilitychange');await settle();assert.equal(calls,1);stop();
+ const stop=startVisiblePolling(async()=>calls++,{document:doc,window:win,intervalMs:10000,minIntervalMs:0,setInterval:()=>1,clearInterval:()=>{}});await settle();assert.equal(calls,0);doc.visibilityState='visible';doc.fire('visibilitychange');await settle();assert.equal(calls,1);stop();
+});
+
+test('repeated focus events are coalesced but a later real refresh is allowed',async()=>{
+ const doc=surface(),win=surface();let time=0,tick,calls=0;
+ const stop=startVisiblePolling(async()=>{calls++;},{document:doc,window:win,intervalMs:60000,now:()=>time,setInterval:fn=>{tick=fn;return 1;},clearInterval:()=>{}});
+ await settle();win.fire('focus');await settle();time=14000;win.fire('focus');await settle();assert.equal(calls,1);
+ time=60000;tick();await settle();assert.equal(calls,2);stop();
 });

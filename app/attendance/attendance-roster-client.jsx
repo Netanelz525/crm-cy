@@ -454,14 +454,14 @@ export default function AttendanceRosterClient({ sessionId, sessionUpdatedAt = "
       }
     }
 
-    const stopPolling=startVisiblePolling(pollRoster,{intervalMs:POLL_INTERVAL_MS,onPause:()=>pollAbortRef.current?.abort()});
+    const stopPolling=startVisiblePolling(pollRoster,{intervalMs:locked ? 300000 : POLL_INTERVAL_MS,onPause:()=>pollAbortRef.current?.abort()});
 
     return () => {
       cancelled = true;
       stopPolling();
       if (pollAbortRef.current) pollAbortRef.current.abort();
     };
-  }, [sessionId, sessionUpdatedAt]);
+  }, [sessionId, sessionUpdatedAt, locked]);
 
   return (
     <>

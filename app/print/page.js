@@ -36,15 +36,17 @@ function formatSize(bytes) {
 
 function statusLabel(status) {
   switch (clean(status)) {
+    case "delivery_unknown":
+      return "נדרש בירור בשרת לפני שליחה חוזרת";
     case "completed":
       return "הושלם ונשמר לרישום";
     case "failed":
-      return "נכשל — הקובץ נמחק, יש להעלות מחדש";
+      return "הבקשה נכשלה — יש לבדוק את פרטי העבודה";
     case "claimed":
-      return "נאסף על ידי שרת מקומי";
+      return "נשלח לשרת ההדפסות";
     case "pending":
     default:
-      return "ממתין לאיסוף";
+      return "עבודה ישנה — ממתינה לבדיקה";
   }
 }
 
@@ -120,7 +122,7 @@ export default async function PrintPage({ searchParams }) {
         </div>
       </div>
 
-      {uploaded ? <div className="ok">המסמך נשלח לתור ההדפסה.</div> : null}
+      {uploaded ? <div className="ok">המסמך התקבל בהצלחה בשירות.</div> : null}
       {creditAdded ? <div className="ok">חבילת ההדפסה נקלטה והקרדיט עודכן.</div> : null}
       {error ? <div className="error">{error}</div> : null}
 
@@ -175,10 +177,10 @@ export default async function PrintPage({ searchParams }) {
 
         {isSuperAdmin ? (
           <div className="card print-stats-card">
-            <h3>מצב התור</h3>
+            <h3>מצב העבודות</h3>
             <div className="print-stat-grid">
-              <div><b>{pendingJobs}</b><span>ממתינים</span></div>
-              <div><b>{claimedJobs}</b><span>נאספו</span></div>
+              <div><b>{pendingJobs}</b><span>עבודות ישנות</span></div>
+              <div><b>{claimedJobs}</b><span>בשליחה</span></div>
               <div><b>{completedJobs}</b><span>הושלמו</span></div>
               <div><b>{totalTrackedPages}</b><span>עמודים רשומים</span></div>
             </div>
@@ -188,7 +190,7 @@ export default async function PrintPage({ searchParams }) {
 
       {isSuperAdmin ? (
         <section className="card">
-          <h3>תור הדפסה</h3>
+          <h3>עבודות הדפסה</h3>
           {!jobs.length ? (
             <p className="muted">אין כרגע מסמכים בתור ההדפסה.</p>
           ) : (
@@ -224,7 +226,7 @@ export default async function PrintPage({ searchParams }) {
                       <td>{job.printPlanLabel}</td>
                       <td>{job.pageCount || "-"}</td>
                       <td>{job.creditPagesCharged || job.printedPageCount || (job.pageCount ? job.pageCount * job.copies : "-")}</td>
-                      <td>{statusLabel(job.status)}</td>
+                      <td>{statusLabel(job.status)}{job.queueAckError ? <div className="linked-record-meta">{job.queueAckError}</div> : null}{job.sourceMetadata?.directDelivery?.providerJobId ? <div className="linked-record-meta">מזהה בשרת: {job.sourceMetadata.directDelivery.providerJobId}</div> : null}</td>
                       <td>{job.receiptSentAt ? "נשלח" : job.receiptError ? "נכשל" : "-"}</td>
                       <td>{job.uploadedByDisplayName}{job.uploadedByEmail ? ` | ${job.uploadedByEmail}` : ""}</td>
                       <td>{formatDateTime(job.createdAt)}</td>
