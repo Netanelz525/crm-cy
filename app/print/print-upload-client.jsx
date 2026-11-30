@@ -156,7 +156,7 @@ export default function PrintUploadClient({ maxFileBytes, creditBalance = 0, unl
         setProgress(Math.round(((chunkIndex + 1) / totalChunks) * 90));
       }
 
-      setStatus("מסיים קליטה בתור ההדפסה...");
+      setStatus("ממתין לאישור שירות ההדפסה...");
       await postUploadPart({ action: "finish", uploadId });
       setProgress(100);
       if (initialFile) window.webkit?.messageHandlers?.mobileAuth?.postMessage("importCompleted");
