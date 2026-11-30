@@ -109,7 +109,7 @@ export default async function PrintPage({ searchParams }) {
         <div>
           <h1>שליחה להדפסה</h1>
           <p className="muted">
-            מעלים מסמך עד {formatSize(MAX_PRINT_FILE_BYTES)}. המסמך נשמר זמנית ב-Neon עד שהשרת המקומי אוסף אותו, שולח אישור במייל ושומר את נתוני ההדפסה לכרטיסיות עתידיות.
+            מעלים מסמך עד {formatSize(MAX_PRINT_FILE_BYTES)} ובוחרים תוכנית הדפסה. המסמך נשלח ישירות לשרת ההדפסות; אישור קבלה ופרטי העבודה נשמרים במערכת.
           </p>
         </div>
         <div className="quick-actions">
