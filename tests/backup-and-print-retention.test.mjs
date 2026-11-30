@@ -64,6 +64,7 @@ async function printFixture({ storage='neon', status='claimed', deleteError=fals
   };
   const noop=async()=>{};
   const module=await loadModule('../lib/print-jobs.js',{
+    './direct-print.mjs':{submitDirectPrint:noop}, './announcement-converter':{convertAnnouncementDocxToPdf:noop},
     'node:crypto':{default:{}}, 'pdf-lib':{PDFDocument:{}},
     './cloudflare-queue':{ackPrintQueueMessage:async()=>events.push({type:'ack'}),isPrintQueueConfigured:()=>false,publishPrintJobToQueue:noop,pullPrintJobFromQueue:noop,retryPrintQueueMessage:noop},
     './announcement-signature-links':{revokeAnnouncementSignatureLinksForPrintJob:async()=>events.push({type:'revoke'})},

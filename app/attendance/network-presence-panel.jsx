@@ -19,8 +19,10 @@ export default function NetworkPresencePanel({ sessionId, result, syncedAt, disa
     if (!automatic) return;
     let stopped = false;
     let running = false;
+    let nextAttempt = new Date(nextAt || 0).getTime() || 0;
     async function refresh() {
-      if (running || stopped) return;
+      if (running || stopped || document.visibilityState === "hidden" || Date.now() < nextAttempt) return;
+      nextAttempt = Date.now() + 5 * 60 * 1000;
       running = true;
       try {
         const result = await refreshAttendancePresenceAutomaticAction(sessionId);
@@ -36,7 +38,7 @@ export default function NetworkPresencePanel({ sessionId, result, syncedAt, disa
     refresh();
     const timer = setInterval(refresh, 60000);
     return () => { stopped = true; clearInterval(timer); };
-  }, [automatic, sessionId, router]);
+  }, [automatic, sessionId, nextAt, router]);
 
   function sync() {
     const form = new FormData(); form.set('sessionId', sessionId);
