@@ -14,6 +14,7 @@ test('attendance calls: SQL queue, leases, authorization, outcomes and atomic wr
  CREATE TABLE neon_students(student_id text primary key,full_name text,first_name text,last_name text,tznum text,class text,current_institution text,registration text,primary_email text,father_email text,mother_email text,student_phone text,father_phone text,mother_phone text,age_years int,children_count int,payload jsonb,synced_at timestamptz default now());
  CREATE TABLE attendance_records(session_id text,student_id text,student_name text,student_class text,status text,note_text text,marked_by_user_id text,marked_at timestamptz,updated_at timestamptz,primary key(session_id,student_id));
  CREATE TABLE student_contact_logs(id text primary key,student_id text,contact_date date,note_text text,created_by_user_id text,created_at timestamptz default now());
+ INSERT INTO neon_students(student_id) VALUES ('caller-a'),('caller-b');
  INSERT INTO attendance_sessions(id,title) VALUES ('meeting','test');
  INSERT INTO app_users VALUES ('manager',null,'approved','admin','manager'),('a','caller-a','approved','viewer','A'),('b','caller-b','approved','viewer','B'),('a2','caller-a','approved','viewer','A2'),('outsider','caller-x','approved','viewer','X');`);
  function sql(strings,...values) {
@@ -29,7 +30,7 @@ test('attendance calls: SQL queue, leases, authorization, outcomes and atomic wr
  const neonSource=fs.readFileSync(path.join(__dirname,'../../lib/neon-students.js'),'utf8').replace(/^import .*;\r?\n/gm,'').replace(/export /g,'');
  const mirror=new Function('sql','initDb','randomUUID','normalizeWeddingDate',neonSource+';return buildStudentMirrorRecord;')(sql,async()=>{},randomUUID,fieldHelpers.normalizeWeddingDate);
  const getStudent=async id=>{const row=(await db.query('SELECT * FROM neon_students WHERE student_id=$1',[id])).rows[0];return row?{...row.payload,id,childrenCount:row.children_count}:null;};
- const deps={buildAttendanceDashboard,sql,initDb:async()=>{},getAttendanceRoster:async()=>roster(),listAllNeonStudents:async()=>[{id:'caller-a'},{id:'caller-b'}],randomUUID,randomBytes,createHash,getNeonStudentById:getStudent,buildStudentMirrorRecord:mirror,...fieldHelpers};
+ const deps={buildAttendanceDashboard,sql,initDb:async()=>{},getAttendanceRoster:async()=>roster(),listNeonStudentCallCards:async()=>[{id:'caller-a'},{id:'caller-b'}],randomUUID,randomBytes,createHash,getNeonStudentById:getStudent,buildStudentMirrorRecord:mirror,...fieldHelpers};
  const api=new Function('deps', 'const {'+Object.keys(deps).join(',')+'}=deps;'+source+'\nreturn {publicCallAction,publicCallState,publicCallSettings,setPublicCallLink,claimAttendanceCall,finishAttendanceCall,saveCallTeam,listMyCallSessions,canAccessCallDesk,filterCallRoster,getAttendanceCallDashboard,listAttendanceCalls,searchAttendanceCalls,getAttendanceCallStudent,updateAttendanceCallStudent};')(deps);
  await (await import('../../lib/attendance-presence-policy.mjs')).migrateAttendancePresence(sql);
  const manager={clerk_user_id:'manager',is_manager:true,access_status:'approved',can_call_attendance:true};
@@ -201,6 +202,23 @@ test('attendance calls: SQL queue, leases, authorization, outcomes and atomic wr
  await api.publicCallAction(open.token,w1,{kind:'attendance_update',studentId:guest1.lead.studentId,status:'missing'});
  const mark=(await db.query('SELECT status,note_text FROM attendance_records WHERE student_id=$1',[guest1.lead.studentId])).rows[0];
  assert.deepEqual(mark,{status:'missing',note_text:'Public test'});
+ const batchIds=students.slice(0,3).map(student=>student.id);
+ const beforeBatch=(await db.query('SELECT * FROM attendance_records ORDER BY student_id')).rows;
+ for(const input of [
+   {studentIds:[batchIds[0],'not-in-meeting'],status:'found'},
+   {studentIds:batchIds,status:'forged'},
+   {studentIds:[],status:'found'},
+   {studentIds:'lead-1',status:'found'}
+ ]) await assert.rejects(api.publicCallAction(open.token,w1,{kind:'attendance_update',...input}));
+ assert.deepEqual((await db.query('SELECT * FROM attendance_records ORDER BY student_id')).rows,beforeBatch);
+ const batch=await api.publicCallAction(open.token,w1,{kind:'attendance_update',studentIds:[...batchIds,batchIds[0]],status:'found'});
+ assert.equal(batch.updatedCount,3);assert.deepEqual(batch.studentIds,batchIds);
+ assert.equal((await db.query("SELECT COUNT(*)::int n FROM attendance_records WHERE student_id=ANY($1::text[]) AND status='found'",[batchIds])).rows[0].n,3);
+ assert.equal((await db.query('SELECT note_text FROM attendance_records WHERE student_id=$1',[guest1.lead.studentId])).rows[0].note_text,'Public test');
+ await db.query("UPDATE attendance_sessions SET is_locked=true");
+ await assert.rejects(api.publicCallAction(open.token,w1,{kind:'attendance_update',studentIds:batchIds,status:'missing'}),e=>e.status===403);
+ await db.query("UPDATE attendance_sessions SET is_locked=false");
+
  const rotated=await api.setPublicCallLink('meeting',true,manager);await assert.rejects(api.publicCallAction(open.token,w1,{kind:'claim'}),e=>e.status===403);
  for(const kind of ['list','search','dashboard','attendance_list','attendance_update'])await assert.rejects(api.publicCallAction(open.token,w1,{kind,query:'Lead'}),e=>e.status===403);
  assert.equal((await db.query("SELECT * FROM attendance_call_leads WHERE caller_key LIKE 'public:%'")).rows.length,0);
