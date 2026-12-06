@@ -83,3 +83,23 @@ The existing Vercel hostname also serves installed app versions, public-call
 links, webhook clients and scheduled requests. Keep it working during the native
 rollout; a Clerk production-only domain change needs a deliberate compatibility
 plan for those clients before cutover.
+
+### Preserving application IDs during import
+
+The official Clerk importer places each source Clerk ID in the destination
+user's server-controlled `externalId`. The application-side migration support
+uses that ID only when `CLERK_MIGRATION_LEGACY_IDS=1`; keep this flag absent until
+an import has been reconciled. New accounts continue to use their own Clerk ID.
+Email and client-editable metadata never select the previous application ID.
+This preserves the keys used by roles, student links, credits and agent bindings
+without rewriting those tables.
+
+Mobile share credentials separately retain the authenticated Clerk ID and the
+application ID. A source session is checked against its actual Clerk user, while
+queued jobs and permissions continue to use the application ID. Existing share
+credentials with no `auth_user_id` still validate against their original owner.
+
+The initial inventory found 13 Apple-only accounts, six using Apple's private
+relay email domain. Those accounts require a verified account-linking/recovery
+path before replacing Clerk's shared development Apple credentials. Do not infer
+that the same human owns a new relay address or merge accounts by name.

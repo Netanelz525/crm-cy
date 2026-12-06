@@ -77,11 +77,11 @@ test('share session exchange requires an approved login, protected token and a s
     const route = await load('../app/api/mobile/share-session/route.js', {
       'node:crypto': crypto,
       '@clerk/nextjs/server': {
-        auth: async () => ({ sessionId: 'source' }),
+        auth: async () => ({ sessionId: 'source', userId: 'production-owner' }),
         clerkClient: async () => ({
-          sessions: { getSession: async () => ({ status: sessionStatus, userId: 'owner' }) },
+          sessions: { getSession: async () => ({ status: sessionStatus, userId: 'production-owner' }) },
           signInTokens: { createSignInToken: async ({ userId, expiresInSeconds }) => {
-            assert.equal(userId, 'owner'); assert.equal(expiresInSeconds, 30);
+            assert.equal(userId, 'production-owner'); assert.equal(expiresInSeconds, 30);
             minted++; return { token: 'ticket' };
           } }
         })
@@ -105,7 +105,9 @@ test('share session exchange requires an approved login, protected token and a s
     assert.equal((await route.POST(request({ kind: 'issue' }))).status, 401);
     approved = true;
     const issue = await (await route.POST(request({ kind: 'issue' }))).json();
-    const row = (await db.query('SELECT token_hash FROM mobile_share_sessions')).rows[0];
+    const row = (await db.query('SELECT token_hash,user_id,auth_user_id FROM mobile_share_sessions')).rows[0];
+    assert.equal(row.user_id, 'owner');
+    assert.equal(row.auth_user_id, 'production-owner');
     assert.notEqual(row.token_hash, issue.token);
     assert.equal((await route.POST(request({ token: 'bad' }))).status, 401);
     assert.equal(minted, 0);
@@ -121,7 +123,7 @@ test('share session exchange requires an approved login, protected token and a s
 
 test('native offline upload retries return the same completion without printing twice', async () => {
   const db = new PGlite();
-  let prints = 0;
+  let prints = 0, sessionUserId = 'owner';
   try {
     const token = 'a'.repeat(64);
     const sql = async (strings,...values) => (await db.query(
@@ -132,7 +134,7 @@ test('native offline upload retries return the same completion without printing 
       [crypto.createHash('sha256').update(token).digest('hex')]);
     const route = await load('../app/api/mobile/native-share/route.js', {
       'node:crypto': crypto,
-      '@clerk/nextjs/server': { clerkClient: async () => ({ sessions: { getSession: async () => ({status:'active',userId:'owner'}) } }) },
+      '@clerk/nextjs/server': { clerkClient: async () => ({ sessions: { getSession: async () => ({status:'active',userId:sessionUserId}) } }) },
       '../../../../lib/db': { sql, ensureDbFeature: async (_key,_version,migrate) => migrate() },
       '../../../../lib/rbac': { getAppUserByClerkUserId: async () => ({clerk_user_id:'owner',access_status:'approved'}) },
       '../../../../lib/print-jobs': { canAccessPrintFeature: () => true, createPrintJobFromBuffer: async ({buffer}) => {
@@ -152,6 +154,13 @@ test('native offline upload retries return the same completion without printing 
     assert.equal((await route.POST(request({...body,action:'finish'}))).status,200);
     assert.equal((await route.POST(request({...body,action:'finish'}))).status,200);
     assert.equal(prints,1);
+    await db.exec('ALTER TABLE mobile_share_sessions ADD COLUMN auth_user_id text');
+    await db.query("UPDATE mobile_share_sessions SET auth_user_id='production-owner'");
+    sessionUserId = 'production-owner';
+    assert.equal((await route.POST(request({...body,action:'finish'}))).status,200);
+    assert.equal(prints,1);
+    sessionUserId = 'another-account';
+    assert.equal((await route.POST(request({...body,action:'finish'}))).status,401);
     assert.equal((await db.query('SELECT COUNT(*)::int AS n FROM native_share_chunks')).rows[0].n,0);
   } finally {await db.close();}
 });
