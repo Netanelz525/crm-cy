@@ -7,7 +7,7 @@ final class ShareViewController: UIViewController, WKNavigationDelegate, WKScrip
     private var webView: WKWebView?
     private var shareToken = ""
     private var downloads: [ObjectIdentifier: URL] = [:]
-    private let baseURL = URL(string: "https://crm-cy-nu.vercel.app")!
+    private let baseURL = CRMServiceConfiguration.baseURL
     private var payload: [String: String] = [:]
     private let message = UILabel()
     private let actions = UIStackView()
@@ -170,7 +170,7 @@ final class ShareViewController: UIViewController, WKNavigationDelegate, WKScrip
         if action.targetFrame?.isMainFrame == false {
             decisionHandler(url.scheme == "https" || url.scheme == "about" ? .allow : .cancel)
         } else {
-            decisionHandler(url.scheme == "https" && (url.host == baseURL.host || url.host?.hasSuffix(".accounts.dev") == true) ? .allow : .cancel)
+            decisionHandler(url.scheme == "https" && (url.host == baseURL.host || CRMServiceConfiguration.isClerkHost(url.host, baseURL: baseURL)) ? .allow : .cancel)
         }
     }
 
