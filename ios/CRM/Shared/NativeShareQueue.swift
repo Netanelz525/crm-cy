@@ -79,7 +79,7 @@ final class NativeShareQueue: NSObject, URLSessionDataDelegate, URLSessionTaskDe
         do {
             let upload = folder.appendingPathComponent(id + ".request")
             try JSONSerialization.data(withJSONObject: body).write(to: upload, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            var request = URLRequest(url: URL(string: "https://crm-cy-nu.vercel.app/api/mobile/native-share")!)
+            var request = URLRequest(url: CRMServiceConfiguration.baseURL.appendingPathComponent("api/mobile/native-share"))
             request.httpMethod = "POST"
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")

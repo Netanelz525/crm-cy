@@ -39,3 +39,47 @@ For distribution, sign both the share extension and app with their App Group ent
 7. Exercise download/share, cancellation, expired login, app termination and pending share cleanup.
 
 Actual production printing, student document uploads and template output are not performed by automated tests.
+
+## Official domain and identity rollout (2026-12-06)
+
+Both the app and share extension use `CRMServiceConfiguration.baseURL`:
+`https://crm.internationalaaeinc.org`. Authentication, ticket redemption, student
+association and background uploads must stay on this origin. Existing HTTPS GET
+links from `crm-cy-nu.vercel.app` are mapped into the new origin inside the app,
+preserving their path, query and fragment. Credentials and sessions are not copied
+between WebKit origins; an existing installation may need to sign in once again.
+Queued share files and their owner IDs remain in the same protected App Group.
+
+The native navigation policy supports the existing CRM development Clerk hosts
+and the new `clerk.crm.internationalaaeinc.org` and
+`accounts.crm.internationalaaeinc.org` hosts. Other Clerk applications are not
+trusted as the CRM's login provider. The PKCE flow and one-time ticket validation
+are unchanged. Build 8 contains the domain change.
+
+A separate Clerk production instance has been created for the official domain.
+DNS and mail records have been configured; do not switch the active Vercel Clerk
+keys merely because DNS is verified. The current CRM still uses its existing
+instance and accounts until all cutover checks below pass:
+
+1. Configure production Google OAuth credentials and Apple Services ID/key and
+   exact provider callback URLs obtained from Clerk. The development instance's
+   shared credentials are not production credentials.
+2. Inventory all existing users (56 at preparation time), disabled/banned state,
+   verified identifiers, providers and metadata. Export sensitive migration data
+   to protected local storage, never the repository.
+3. Build an explicit old Clerk ID → new Clerk ID mapping. The CRM stores Clerk
+   IDs in `app_users`, agent bindings and attendance/payment/audit records.
+   Preserve those relationships and role/access state transactionally; never
+   assume matching email alone grants an existing user's privileges.
+4. Reconcile counts and permissions, reject duplicate/ambiguous identities,
+   back up the affected database tables, and test an administrator and ordinary
+   account on the new instance before changing production keys.
+5. Cut over Google/Apple, host URL configuration and server keys together.
+   Reauthenticate native sessions and revoke/reissue share credentials as needed.
+   Verify web login, native PKCE redemption, share-session issuance and queued
+   uploads. Keep a tested rollback to the current deployment and original keys.
+
+The existing Vercel hostname also serves installed app versions, public-call
+links, webhook clients and scheduled requests. Keep it working during the native
+rollout; a Clerk production-only domain change needs a deliberate compatibility
+plan for those clients before cutover.

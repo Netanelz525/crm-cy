@@ -118,8 +118,7 @@ final class CRMBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     private var downloads: [ObjectIdentifier: URL] = [:]
 
     override init() {
-        baseURL = URL(string: Bundle.main.object(forInfoDictionaryKey: "CRMBaseURL") as? String
-                      ?? "https://crm-cy-nu.vercel.app")!
+        baseURL = CRMServiceConfiguration.baseURL
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
         let css = ".mobile-navigation{display:none!important}body:has(.mobile-navigation){padding-bottom:0!important}input,select,textarea{font-size:max(16px,1em)}"
@@ -310,6 +309,13 @@ final class CRMBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { decisionHandler(.cancel); return }
+        if action.targetFrame?.isMainFrame != false,
+           let migrated = CRMServiceConfiguration.migratedURL(url),
+           action.request.httpMethod == "GET" || action.request.httpMethod == nil {
+            decisionHandler(.cancel)
+            webView.load(URLRequest(url: migrated))
+            return
+        }
         switch CRMNavigationPolicy.destination(url: url, baseURL: baseURL,
             isMainFrame: action.targetFrame?.isMainFrame, sourceHost: action.sourceFrame.securityOrigin.host) {
         case .embedded:
