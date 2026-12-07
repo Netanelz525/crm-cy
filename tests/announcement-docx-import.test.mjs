@@ -98,3 +98,28 @@ test('import bounds expanded archive size and the number of unique fields',()=>{
  assert.throws(()=>docx.inspectAnnouncementDocx(zip.generate({type:'nodebuffer',compression:'DEFLATE'})),/גדול מדי/);
  assert.throws(()=>docx.inspectAnnouncementDocx(fixture(Array.from({length:101},(_,i)=>p('{field_'+i+'}')).join(''))));
 });
+
+test('embeds the signature in a left-aligned paragraph after the final RTL text', () => {
+  const original = fixture(
+    '<w:p><w:pPr><w:sectPr><w:type w:val="continuous"/></w:sectPr></w:pPr></w:p>' +
+    '<w:p><w:pPr><w:bidi/></w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>',
+    { footer: p('כותרת תחתונה') }
+  );
+  const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2sAAAAASUVORK5CYII=', 'base64');
+  const signature = { bytes, extension: 'png', width: 180, height: 70 };
+  const zip = new PizZip(docx.renderDocxTemplate(original, { t: 'טקסט אחרון' }, signature));
+  const xml = zip.file('word/document.xml').asText();
+  const alignment = xml.indexOf('<w:jc w:val="left"/>');
+  assert(xml.indexOf('טקסט אחרון') < alignment);
+  assert(alignment < xml.lastIndexOf('<w:sectPr>'));
+  assert.equal((xml.match(/<w:drawing>/g) || []).length, 1);
+  assert.match(xml, /<wp:extent cx="1714500" cy="666750"\/>/);
+  const relationshipId = xml.match(/r:embed="([^"]+)"/)[1];
+  const relationships = zip.file('word/_rels/document.xml.rels').asText();
+  assert(relationships.includes('rIdFooter'));
+  const target = relationships.match(new RegExp(`Id="${relationshipId}"[^>]+Target="([^"]+)"`))[1];
+  assert.deepEqual(zip.file(`word/${target}`).asNodeBuffer(), bytes);
+  assert(zip.file('[Content_Types].xml').asText().includes(`PartName="/word/${target}" ContentType="image/png"`));
+  assert(!zip.file('word/footer1.xml').asText().includes('<w:drawing>'));
+  assert(!new PizZip(docx.renderDocxTemplate(original, { t: 'טקסט' })).file('word/document.xml').asText().includes('<w:drawing>'));
+});

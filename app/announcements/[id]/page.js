@@ -211,6 +211,18 @@ export default async function AnnouncementPage({ params, searchParams }) {
             })}
           </div>
 
+          {template?.docxObjectKey ? (
+            <label>
+              <span>חתימה בסוף מסמך Word</span>
+              <select name="docxSignatureId" defaultValue={announcement.templateFields?.docxSignature?.signatureId || ""}>
+                <option value="">ללא חתימה</option>
+                {signatureOptions.map((signature) => (
+                  <option key={signature.id} value={signature.id}>{signature.name}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
           <div className="announcement-print-options">
             <label>
               <span>סוג הדפסה עבור הדפסה מחדש</span>

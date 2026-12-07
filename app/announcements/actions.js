@@ -253,6 +253,20 @@ async function validateTemplateFields(template, formData, { announcementId } = {
     if (value) lines.push({ label: clean(field.label) || key, key, value, multiline: field.type === "multiline" });
   }
 
+  if (template.docxObjectKey) {
+    const signatureId = clean(formData.get("docxSignatureId"));
+    const signature = signatureId ? await getAnnouncementSignatureById(signatureId) : null;
+    if (signatureId && !signature) throw new Error("החתימה שנבחרה לא נמצאה במאגר.");
+    values.docxSignature = signature ? {
+      type: "image",
+      source: "signature",
+      signatureId: signature.id,
+      signatureName: signature.name,
+      width: signature.width,
+      height: signature.height
+    } : null;
+  }
+
   return { values, lines };
 }
 
