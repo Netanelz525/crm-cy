@@ -14,12 +14,12 @@ export async function POST(request) {
   try {
     const token = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
     if (!/^[a-f0-9]{64}$/.test(token)) return Response.json({ error: "יש לחדש התחברות באפליקציה" }, { status: 401, headers });
-    const sessions = await sql`SELECT user_id,session_id FROM mobile_share_sessions
+    const sessions = await sql`SELECT user_id,session_id,to_jsonb(mobile_share_sessions)->>'auth_user_id' AS auth_user_id FROM mobile_share_sessions
       WHERE token_hash=${createHash("sha256").update(token).digest("hex")} AND expires_at>NOW()`;
     if (!sessions.length) return Response.json({ error: "יש לחדש התחברות באפליקציה" }, { status: 401, headers });
     const user = await getAppUserByClerkUserId(sessions[0].user_id);
     const session = await (await clerkClient()).sessions.getSession(sessions[0].session_id);
-    if (session.status !== "active" || session.userId !== sessions[0].user_id || user?.access_status !== "approved") {
+    if (session.status !== "active" || session.userId !== (sessions[0].auth_user_id || sessions[0].user_id) || user?.access_status !== "approved") {
       return Response.json({ error: "יש לחדש התחברות באפליקציה" }, { status: 401, headers });
     }
     if (Number(request.headers.get("content-length") || 0) > 850000) throw new Error("חלק קובץ גדול מדי");
