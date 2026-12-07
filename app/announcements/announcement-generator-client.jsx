@@ -269,6 +269,18 @@ export default function AnnouncementGeneratorClient({ templates, signatures = []
           })}
         </div>
 
+        {selectedTemplate?.docxObjectKey ? (
+          <label>
+            <span>חתימה בסוף מסמך Word</span>
+            <select name="docxSignatureId" defaultValue="">
+              <option value="">ללא חתימה</option>
+              {signatures.map((signature) => (
+                <option key={signature.id} value={signature.id}>{signature.name}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+
         <div className="announcement-delivery-mode">
           <label className={outputMode === "download" ? "active" : ""}>
             <input
