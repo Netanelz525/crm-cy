@@ -1,7 +1,8 @@
 import { clerkClient } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { initDb, sql } from "../../../../../lib/db";
-import { institutionPolicyForClient } from "../../../../../lib/oauth-access-policy.mjs";
+import { oauthAccessSettings } from "../../../../../lib/oauth-access-settings";
+import { clientAllowsDeviceName, institutionPolicyForClient } from "../../../../../lib/oauth-access-policy.mjs";
 
 export const runtime = "nodejs";
 
@@ -10,8 +11,6 @@ function result(body, status = 200) {
 }
 
 export async function GET(request) {
-  const clients = process.env.CRM_OAUTH_ACCESS_CLIENTS;
-  if (!clients) return result({ error: "Integration unavailable" }, 503);
   if (!/^Bearer \S+$/i.test(request.headers.get("authorization") || "")) {
     return result({ error: "Unauthorized" }, 401);
   }
@@ -24,6 +23,7 @@ export async function GET(request) {
     if (authenticated.tokenType !== "oauth_token" || !authenticated.isAuthenticated) {
       return result({ error: "Unauthorized" }, 401);
     }
+    const clients = await oauthAccessSettings();
     const institutions = institutionPolicyForClient(clients, authenticated.clientId);
     if (!institutions || !authenticated.scopes.includes("crm:access:read")) {
       return result({ error: "Forbidden" }, 403);
@@ -37,7 +37,7 @@ export async function GET(request) {
 
     await initDb();
     const students = await sql`
-      SELECT current_institution
+      SELECT current_institution, full_name
       FROM neon_students
       WHERE primary_email = ${primaryEmail.emailAddress.trim().toLowerCase()}
       LIMIT 2
@@ -46,7 +46,10 @@ export async function GET(request) {
     if (!institutions.has(institution)) {
       return result({ allowed: false });
     }
-    return result({ allowed: true, institution, subject: user.id, email: primaryEmail.emailAddress });
+    const name = clientAllowsDeviceName(clients, authenticated.clientId)
+      ? String(students[0].full_name || "").trim() : "";
+    return result({ allowed: true, institution, subject: user.id, email: primaryEmail.emailAddress,
+      ...(name ? { name } : {}) });
   } catch {
     return result({ error: "Access check unavailable" }, 503);
   }
