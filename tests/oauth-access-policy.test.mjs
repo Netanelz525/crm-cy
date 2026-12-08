@@ -18,3 +18,11 @@ test("rejects duplicate clients, invalid institution codes, and invalid JSON", (
   assert.equal(institutionPolicyForClient(JSON.stringify([{ ...client, institutions: ["*"] }]), "nanok"), null);
   assert.equal(institutionPolicyForClient("malformed", "nanok"), null);
 });
+
+test("validates administrator configuration and isolates name disclosure", async () => {
+  const { parseOAuthAccessSettings, clientAllowsDeviceName } = await import("../lib/oauth-access-policy.mjs");
+  const settings = parseOAuthAccessSettings('[{"clientId":"nanok","institutions":["CY"],"includeName":true},{"clientId":"other","institutions":["OE"]}]');
+  assert.equal(clientAllowsDeviceName(JSON.stringify(settings), "nanok"), true);
+  assert.equal(clientAllowsDeviceName(JSON.stringify(settings), "other"), false);
+  assert.throws(() => parseOAuthAccessSettings('[{"clientId":"nanok","institutions":["*"]}]'));
+});
