@@ -28,7 +28,7 @@ export default async function OAuthAccessSettings({ status }) {
   try { display = JSON.stringify(JSON.parse(raw), null, 2); } catch {}
   return <section className="card" id="oauth-access">
     <h2>חיבורי OAuth למערכות חיצוניות</h2>
-    <p>לכל מזהה לקוח ב־Clerk, הגדירו את המוסדות המותרים. אפשר לאשר העברת שם מאומת לצורך קביעת שם מכשיר.</p>
+    <p>לכל מזהה לקוח ב־Clerk, הגדירו את המוסדות המותרים. אפשר לאשר העברת כיתה לשיוך לקבוצות ושם מאומת לקביעת שם המכשיר.</p>
     {status === "saved" && <p role="status">הגדרות OAuth נשמרו.</p>}
     {status === "invalid" && <p role="alert">בדקו שמבנה ההגדרה תקין ושכל מזהה מופיע פעם אחת.</p>}
     {status === "error" && <p role="alert">שמירת ההגדרות נכשלה.</p>}
@@ -36,7 +36,7 @@ export default async function OAuthAccessSettings({ status }) {
       <label htmlFor="oauth-clients">לקוחות מורשים</label>
       <textarea id="oauth-clients" name="clients" rows={7} dir="ltr" spellCheck={false}
         defaultValue={display} aria-describedby="oauth-clients-example" required />
-      <p id="oauth-clients-example"><code dir="ltr">{'[{"clientId":"CLIENT_ID","institutions":["CY"],"includeName":true}]'}</code></p>
+      <p id="oauth-clients-example"><code dir="ltr">{'[{"clientId":"CLIENT_ID","institutions":["CY"],"includeClass":true,"includeName":true}]'}</code></p>
       <button className="btn primary">שמירת הרשאות OAuth</button>
     </form>}
   </section>;

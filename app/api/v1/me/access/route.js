@@ -2,7 +2,7 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { initDb, sql } from "../../../../../lib/db";
 import { oauthAccessSettings } from "../../../../../lib/oauth-access-settings";
-import { clientAllowsDeviceName, institutionPolicyForClient } from "../../../../../lib/oauth-access-policy.mjs";
+import { clientAllowsClass, clientAllowsDeviceName, institutionPolicyForClient } from "../../../../../lib/oauth-access-policy.mjs";
 
 export const runtime = "nodejs";
 
@@ -37,7 +37,7 @@ export async function GET(request) {
 
     await initDb();
     const students = await sql`
-      SELECT current_institution, full_name
+      SELECT current_institution, class, full_name
       FROM neon_students
       WHERE primary_email = ${primaryEmail.emailAddress.trim().toLowerCase()}
       LIMIT 2
@@ -48,8 +48,11 @@ export async function GET(request) {
     }
     const name = clientAllowsDeviceName(clients, authenticated.clientId)
       ? String(students[0].full_name || "").trim() : "";
+    const classCode = clientAllowsClass(clients, authenticated.clientId)
+      ? String(students[0].class || "").trim().toUpperCase() : "";
     return result({ allowed: true, institution, subject: user.id, email: primaryEmail.emailAddress,
-      ...(name ? { name } : {}) });
+      ...(name ? { name } : {}),
+      ...(/^[A-Z0-9_]{1,32}$/.test(classCode) ? { classCode } : {}) });
   } catch {
     return result({ error: "Access check unavailable" }, 503);
   }
