@@ -26,3 +26,14 @@ test("validates administrator configuration and isolates name disclosure", async
   assert.equal(clientAllowsDeviceName(JSON.stringify(settings), "other"), false);
   assert.throws(() => parseOAuthAccessSettings('[{"clientId":"nanok","institutions":["*"]}]'));
 });
+
+test("class disclosure is separately opt-in per approved client", async () => {
+  const { parseOAuthAccessSettings, clientAllowsClass } = await import("../lib/oauth-access-policy.mjs");
+  const raw = JSON.stringify(parseOAuthAccessSettings(
+    '[{"clientId":"nanok","institutions":["CY"],"includeClass":true},{"clientId":"other","institutions":["CY"]}]'
+  ));
+  assert.equal(clientAllowsClass(raw, "nanok"), true);
+  assert.equal(clientAllowsClass(raw, "other"), false);
+  assert.equal(clientAllowsClass(raw, "unknown"), false);
+  assert.throws(() => parseOAuthAccessSettings('[{"clientId":"nanok","institutions":["CY"],"includeClass":"yes"}]'));
+});
